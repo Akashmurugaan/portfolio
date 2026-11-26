@@ -1,292 +1,396 @@
-import { useState, useEffect } from 'react';
-import { Mail, ArrowDown, ChevronRight, MapPin } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  motion, AnimatePresence, MotionConfig,
+  useMotionValue, useSpring, useTransform, useScroll, useAnimationFrame, useReducedMotion,
+} from 'framer-motion';
+import { Mail } from 'lucide-react';
+import {
+  SiReact, SiFastapi, SiPython, SiPostgresql, SiJavascript, SiTailwindcss, SiNodedotjs, SiAngular,
+} from 'react-icons/si';
 import { GithubIcon, LinkedinIcon } from './BrandIcons';
-import { TerminalWindow } from './EditorWindow';
 
-const roles = [
-  'Software Developer',
-  'React.js Developer',
-  'Full-Stack Builder',
+/* Skill logos that orbit the head (official brand colours) */
+const ORBIT = [
+  { name: 'React',      Icon: SiReact,       color: '#61DAFB' },
+  { name: 'FastAPI',    Icon: SiFastapi,     color: '#009688' },
+  { name: 'Python',     Icon: SiPython,      color: '#FFD43B' },
+  { name: 'PostgreSQL', Icon: SiPostgresql,  color: '#4169E1' },
+  { name: 'JavaScript', Icon: SiJavascript,  color: '#F7DF1E' },
+  { name: 'Tailwind',   Icon: SiTailwindcss, color: '#06B6D4' },
+  { name: 'Node.js',    Icon: SiNodedotjs,   color: '#5FA04E' },
+  { name: 'Angular',    Icon: SiAngular,     color: '#DD0031' },
 ];
+const ORBIT_SECONDS = 16;
 
-const termLines = [
-  { delay: 300,  text: '$ whoami',                               type: 'cmd' },
-  { delay: 800,  text: 'akash_m',                                type: 'out' },
-  { delay: 1200, text: '$ cat profile.json',                     type: 'cmd' },
-  { delay: 1700, text: '{',                                       type: 'json-b' },
-  { delay: 1900, text: '  "name"       : "Akash M",',            type: 'json' },
-  { delay: 2200, text: '  "role"       : "Software Developer",', type: 'json' },
-  { delay: 2500, text: '  "experience" : "1+ year",',            type: 'json' },
-  { delay: 2800, text: '  "stack"      : ["React", "FastAPI"],', type: 'json' },
-  { delay: 3100, text: '  "location"   : "Nagercoil, TN",',     type: 'json' },
-  { delay: 3400, text: '  "available"  : true',                  type: 'json' },
-  { delay: 3700, text: '}',                                       type: 'json-b' },
-  { delay: 4000, text: '$ _',                                     type: 'cmd' },
-];
+/*
+ * A tilted ring around the head (slanting up to the right). Each logo travels the
+ * ellipse: on the far side it passes BEHIND the head (smaller, dimmer), on the near
+ * side IN FRONT of it (larger). Driven per-frame with transforms only — no re-renders.
+ */
+function HeadOrbit({ ready }) {
+  const ringRef  = useRef(null);
+  const backRefs = useRef([]);
+  const frontRefs = useRef([]);
+  const reduce = useReducedMotion();
 
-const techStack = [
-  { label: 'React.js',    color: '#9cdcfe' },
-  { label: 'FastAPI',     color: '#4ec9b0' },
-  { label: 'Python',      color: '#dcdcaa' },
-  { label: 'PostgreSQL',  color: '#c586c0' },
-  { label: 'Tailwind',    color: '#ce9178' },
-];
+  useAnimationFrame(time => {
+    const ring = ringRef.current;
+    if (!ring) return;
+    const rx = ring.offsetWidth / 2;
+    const ry = ring.offsetHeight / 2;
+    const t = reduce ? 0.12 : time / 1000 / ORBIT_SECONDS;
+    ORBIT.forEach((_, i) => {
+      const a = (t + i / ORBIT.length) * Math.PI * 2;
+      const x = Math.cos(a) * rx;
+      const y = Math.sin(a) * ry;
+      const depth = Math.sin(a);                 // +1 nearest the viewer, -1 farthest
+      const scale = 0.72 + 0.38 * ((depth + 1) / 2);
+      const tf = `translate(${x}px, ${y}px) scale(${scale})`;
+      const front = depth > 0;
+      const b = backRefs.current[i];
+      const f = frontRefs.current[i];
+      if (b) { b.style.transform = tf; b.style.opacity = front ? 0 : 0.55 + 0.25 * (depth + 1); }
+      if (f) { f.style.transform = tf; f.style.opacity = front ? 1 : 0; }
+    });
+  });
 
-const stats = [
-  { value: '1+',   label: 'Year Exp',    color: '#9cdcfe' },
-  { value: '5+',   label: 'Projects',    color: '#4ec9b0' },
-  { value: '98%',  label: 'Satisfaction',color: '#dcdcaa' },
-];
+  const chip = (s, i, refs) => (
+    <span key={s.name} ref={el => { refs.current[i] = el; }} className="hero-orbit-chip" title={s.name}>
+      <span className="hero-orbit-chip-inner">
+        <s.Icon size={14} color={s.color} aria-hidden="true" />
+      </span>
+    </span>
+  );
 
-function RoleCycler() {
-  const [idx, setIdx]     = useState(0);
-  const [shown, setShown] = useState('');
-  const [phase, setPhase] = useState('typing');
-
-  useEffect(() => {
-    const role = roles[idx];
-    let t;
-    if (phase === 'typing') {
-      if (shown.length < role.length) {
-        t = setTimeout(() => setShown(role.slice(0, shown.length + 1)), 65);
-      } else {
-        t = setTimeout(() => setPhase('pause'), 1800);
-      }
-    } else if (phase === 'pause') {
-      t = setTimeout(() => setPhase('deleting'), 400);
-    } else {
-      if (shown.length > 0) {
-        t = setTimeout(() => setShown(s => s.slice(0, -1)), 32);
-      } else {
-        setIdx(i => (i + 1) % roles.length);
-        setPhase('typing');
-      }
-    }
-    return () => clearTimeout(t);
-  }, [shown, phase, idx]);
+  // Two sibling layers so the portrait can sit between them (back z:1, front z:4)
+  const layer = (cls, z, arc, refs, ringR) => (
+    <motion.div
+      aria-hidden="true"
+      initial={{ opacity: 0, scale: 0.6 }}
+      animate={ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.6 }}
+      transition={{ duration: 1, ease: EASE, delay: 1.3 }}
+      className={`hero-orbit ${cls}`}
+      style={{ zIndex: z }}
+    >
+      <div ref={ringR} className="hero-orbit-ring">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d={arc} vectorEffect="non-scaling-stroke" />
+        </svg>
+        {ORBIT.map((s, i) => chip(s, i, refs))}
+      </div>
+    </motion.div>
+  );
 
   return (
-    <span>
-      <span className="c-str">{shown}</span>
-      <span className="cursor" />
+    <>
+      {/* far half of the ring + far logos — behind the portrait */}
+      {layer('hero-orbit-back', 1, 'M0,50 A50,50 0 0 1 100,50', backRefs, ringRef)}
+      {/* near half of the ring + near logos — in front of the portrait */}
+      {layer('hero-orbit-front', 4, 'M0,50 A50,50 0 0 0 100,50', frontRefs, null)}
+    </>
+  );
+}
+
+// Background-removed portrait (head to knee, transparent WebP in /public)
+const PHOTO = '/akash-cutout.webp';
+
+const FONT = '"Plus Jakarta Sans", sans-serif';
+const EASE = [0.22, 1, 0.36, 1];
+
+const roles = ['Software Developer', 'React.js Developer', 'Full-Stack Builder'];
+
+const stats = [
+  { value: '1+',  label: 'Year experience' },
+  { value: '5+',  label: 'Projects shipped' },
+  { value: '98%', label: 'Client approval' },
+];
+
+const marquee = ['Frontend Development', 'API Development', 'Full-Stack Web Apps', 'Database Design'];
+
+const socials = [
+  { label: 'GitHub',   href: 'https://github.com/akashmurugaan',              Icon: GithubIcon },
+  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/akashmurugan-dev/', Icon: LinkedinIcon },
+  { label: 'Email',    href: 'mailto:www.akashmurugan@gmail.com',             Icon: Mail },
+];
+
+const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+
+/* A headline line that slides up from behind a mask */
+function Line({ children, delay, ready, y }) {
+  return (
+    <motion.span style={{ display: 'block', overflow: 'hidden', paddingBottom: '0.06em', y }}>
+      <motion.span
+        initial={{ y: '105%' }}
+        animate={{ y: ready ? '0%' : '105%' }}
+        transition={{ duration: 1, ease: EASE, delay }}
+        style={{ display: 'block' }}
+      >
+        {children}
+      </motion.span>
+    </motion.span>
+  );
+}
+
+function RoleSwap({ ready }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    const id = setInterval(() => setI(n => (n + 1) % roles.length), 2600);
+    return () => clearInterval(id);
+  }, [ready]);
+  return (
+    <span style={{ display: 'inline-flex', overflow: 'hidden', verticalAlign: 'bottom', height: '1.5em' }}>
+      <AnimatePresence mode="wait">
+        <motion.span
+          key={roles[i]}
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '-100%' }}
+          transition={{ duration: 0.45, ease: EASE }}
+          style={{ display: 'inline-block', color: '#0f172a', fontWeight: 700 }}
+        >
+          {roles[i]}
+        </motion.span>
+      </AnimatePresence>
     </span>
   );
 }
 
-function TermLine({ text, type, visible }) {
-  const [shown, setShown] = useState('');
-  useEffect(() => {
-    if (!visible) { setShown(''); return; }
-    let i = 0;
-    const t = setInterval(() => {
-      if (i < text.length) setShown(text.slice(0, ++i));
-      else clearInterval(t);
-    }, 38);
-    return () => clearInterval(t);
-  }, [visible, text]);
+export default function Hero({ ready = true }) {
+  const sectionRef = useRef(null);
 
-  if (!visible) return null;
+  /* Mouse parallax */
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const sx = useSpring(mx, { stiffness: 70, damping: 18 });
+  const sy = useSpring(my, { stiffness: 70, damping: 18 });
+  const tiltX  = useTransform(sy, v => v * -10);
+  const tiltY  = useTransform(sx, v => v * 10);
+  const ringsX = useTransform(sx, v => v * -30);
+  const ringsY = useTransform(sy, v => v * -30);
 
-  if (type === 'cmd') return (
-    <div className="flex items-center gap-1.5 font-mono text-xs sm:text-sm leading-6">
-      <span className="t-grn select-none">❯</span>
-      <span className="t-ylw">{shown.replace('$ ', '')}</span>
-    </div>
-  );
-  if (type === 'out') return (
-    <div className="font-mono text-xs sm:text-sm leading-6 pl-4 t-wht">{shown}</div>
-  );
-  if (type === 'json-b') return (
-    <div className="font-mono text-xs sm:text-sm leading-6 pl-4 t-wht">{shown}</div>
-  );
-  const key = shown.split('"')[1] || '';
-  const val = shown.includes(':') ? shown.split(':').slice(1).join(':').trim() : '';
-  return (
-    <div className="font-mono text-xs sm:text-sm leading-6 pl-4">
-      <span className="t-blu">"{key}"</span>
-      <span className="t-wht"> : </span>
-      <span className="t-org">{val.replace(',', '')}</span>
-      {shown.endsWith(',') && <span className="t-wht">,</span>}
-    </div>
-  );
-}
+  const onMove = e => {
+    const r = sectionRef.current?.getBoundingClientRect();
+    if (!r) return;
+    mx.set((e.clientX - r.left) / r.width - 0.5);
+    my.set((e.clientY - r.top) / r.height - 0.5);
+  };
 
-export default function Hero() {
-  const [visible, setVisible] = useState([]);
-  const [loaded, setLoaded]   = useState(false);
-  const stackVisible = visible.length >= termLines.length - 2;
-
-  useEffect(() => {
-    const t = setTimeout(() => setLoaded(true), 80);
-    const timers = termLines.map((l, i) =>
-      setTimeout(() => setVisible(v => [...v, i]), l.delay)
-    );
-    return () => { clearTimeout(t); timers.forEach(clearTimeout); };
-  }, []);
+  /* Scroll: headline lines drift at different speeds, portrait shrinks and turns */
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end start'] });
+  const p = useSpring(scrollYProgress, { stiffness: 90, damping: 22 });
+  const l1 = useTransform(p, [0, 1], [0, -60]);
+  const l2 = useTransform(p, [0, 1], [0, -120]);
+  const l3 = useTransform(p, [0, 1], [0, -180]);
+  const photoScale  = useTransform(p, [0, 1], [1, 0.86]);
+  const photoRotate = useTransform(p, [0, 1], [0, -6]);
+  const marqueeX    = useTransform(p, [0, 1], ['0%', '-12%']);
 
   return (
-    <section id="home" className="relative min-h-screen flex items-center px-4 sm:px-6 pt-14 overflow-hidden">
+    <MotionConfig reducedMotion="user">
+      <section
+        id="home"
+        ref={sectionRef}
+        onMouseMove={onMove}
+        onMouseLeave={() => { mx.set(0); my.set(0); }}
+        style={{
+          position: 'relative', overflow: 'hidden', minHeight: '100vh', background: '#ffffff',
+          paddingTop: '96px', fontFamily: FONT, display: 'flex', flexDirection: 'column',
+        }}
+      >
+        <div aria-hidden="true" className="hero-grid" style={{
+          position: 'absolute', inset: 0, pointerEvents: 'none',
+          maskImage: 'radial-gradient(ellipse at 70% 40%, #000 10%, transparent 65%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at 70% 40%, #000 10%, transparent 65%)',
+        }} />
 
-      {/* Background grid */}
-      <div className="absolute inset-0 hero-grid pointer-events-none" />
-
-      {/* Soft glow blobs */}
-      <div className="absolute top-10 right-10 w-80 h-80 rounded-full pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(0,102,204,0.06) 0%, transparent 70%)' }} />
-      <div className="absolute bottom-20 left-0 w-64 h-64 rounded-full pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(78,201,176,0.06) 0%, transparent 70%)' }} />
-
-      <div className="relative w-full max-w-5xl mx-auto py-10">
-        <div className="grid lg:grid-cols-[1fr_400px] gap-10 lg:gap-16 items-center">
-
-          {/* ── LEFT: Text content ─────────────────────────────── */}
-          <div style={{
-            opacity: loaded ? 1 : 0,
-            transform: loaded ? 'none' : 'translateY(24px)',
-            transition: 'all 0.65s ease 0.05s',
-          }}>
-
-            {/* Status badge */}
-            {/* <div className="mb-5 inline-flex items-center gap-2 bg-green-50 border border-green-200 text-green-700 text-xs font-mono px-3 py-1.5 rounded-full">
-              <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
-              Available for opportunities
-            </div> */}
-
-            {/* Comment greeting */}
-            <div className="font-mono text-xs text-gray-400 mb-3 c-cmt">
-              // hello, world — welcome to my portfolio
-            </div>
-
-            {/* Name */}
-            <h1 className="font-mono font-bold leading-none mb-4">
-              <span className="block text-4xl sm:text-5xl lg:text-6xl text-gray-900 tracking-tight">
-                Akash<span style={{ color: '#0066cc' }}>.</span>M
-              </span>
+        <div className="hero2-grid">
+          {/* ── LEFT ── */}
+          <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column' }}>
+            <h1 className="hero2-title" aria-label="I build digital products people love">
+              <Line ready={ready} delay={0.2} y={l1}>I build</Line>
+              <Line ready={ready} delay={0.32} y={l2}>
+                <span style={{ color: 'transparent', WebkitTextStroke: '2px #0f172a' }}>digital</span> products
+              </Line>
+              <Line ready={ready} delay={0.44} y={l3}>
+                people love<span style={{ color: '#9ca3af' }}>.</span>
+              </Line>
             </h1>
 
-            {/* Role cycler */}
-            <div className="font-mono text-sm sm:text-base lg:text-lg mb-5 flex items-center gap-1.5 flex-wrap">
-              <span className="c-kw">const</span>
-              <span className="c-var">role</span>
-              <span className="text-gray-400">=</span>
-              <span className="c-str">"</span>
-              <RoleCycler />
-              <span className="c-str">"</span>
-              <span className="text-gray-400">;</span>
-            </div>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+              transition={{ duration: 0.7, ease: EASE, delay: 0.75 }}
+            >
+              <p style={{ fontSize: '16px', lineHeight: 1.7, color: '#6b7280', margin: '26px 0 30px', maxWidth: '480px' }}>
+                Hi, I&apos;m <span style={{ color: '#0f172a', fontWeight: 700 }}>Akash M</span> — a{' '}
+                <RoleSwap ready={ready} /><br />
+                crafting fast React interfaces and FastAPI backends from Nagercoil, India.
+              </p>
 
-            {/* Description */}
-            <p className="font-sans text-sm text-gray-500 leading-relaxed mb-6 max-w-[420px]">
-              Building performant, responsive web apps with{' '}
-              <span className="font-semibold text-gray-700">React.js</span> &{' '}
-              <span className="font-semibold text-gray-700">FastAPI</span>.
-              1+ year delivering real-world solutions to real users.
-            </p>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button onClick={() => go('projects')} className="hero-cta" style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '14px', background: '#0f172a', color: '#ffffff',
+                  border: 'none', borderRadius: '999px', padding: '6px 6px 6px 24px', fontSize: '15px', fontWeight: 600,
+                  fontFamily: FONT, cursor: 'pointer',
+                }}>
+                  View my work
+                  <span className="hero-cta-icon" style={{
+                    width: 42, height: 42, borderRadius: '50%', background: '#ffffff', color: '#0f172a',
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px',
+                  }}>↗</span>
+                </button>
+                <button onClick={() => go('contact')} className="hero-ghost" style={{
+                  background: '#ffffff', color: '#0f172a', border: '1px solid #d1d5db', borderRadius: '999px',
+                  padding: '14px 24px', fontSize: '15px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer',
+                }}>
+                  Hire me
+                </button>
+                <div style={{ display: 'flex', gap: '6px', marginLeft: '6px' }}>
+                  {socials.map(({ label, href, Icon }) => (
+                    <a key={label} href={href} aria-label={label} className="hero-social"
+                      target={href.startsWith('http') ? '_blank' : undefined}
+                      rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      style={{
+                        width: 42, height: 42, borderRadius: '50%', border: '1px solid #e5e7eb', color: '#0f172a',
+                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff',
+                      }}>
+                      <Icon size={16} />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
 
             {/* Stats */}
-            <div className="flex flex-wrap gap-2.5 mb-7">
+            <div className="hero2-stats">
               {stats.map((s, i) => (
-                <div key={i} className="editor-window px-3.5 py-2.5 text-center min-w-[80px]"
-                  style={{ transitionDelay: `${i * 0.08 + 0.4}s`, opacity: loaded ? 1 : 0, transform: loaded ? 'none' : 'translateY(10px)', transition: 'all 0.4s ease' }}>
-                  <div className="font-mono text-base font-bold" style={{ color: s.color }}>{s.value}</div>
-                  <div className="font-mono text-xs text-gray-400 mt-0.5">{s.label}</div>
-                </div>
-              ))}
-              <div className="editor-window px-3.5 py-2.5 flex items-center gap-1.5"
-                style={{ opacity: loaded ? 1 : 0, transform: loaded ? 'none' : 'translateY(10px)', transition: 'all 0.4s ease 0.64s' }}>
-                <MapPin size={11} className="text-gray-400" />
-                <span className="font-mono text-xs text-gray-500">Nagercoil, TN</span>
-              </div>
-            </div>
-
-            {/* CTA buttons */}
-            <div className="flex flex-wrap gap-3 mb-6">
-              <button
-                onClick={() => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' })}
-                className="flex items-center gap-2 bg-blue-600 text-white font-mono text-xs px-5 py-2.5 rounded hover:bg-blue-700 active:scale-95 transition-all shadow-sm">
-                <ChevronRight size={13} />
-                view_projects()
-              </button>
-              <button
-                onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })}
-                className="flex items-center gap-2 border border-gray-300 text-gray-700 font-mono text-xs px-5 py-2.5 rounded hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 active:scale-95 transition-all">
-                <Mail size={13} />
-                hire_me()
-              </button>
-            </div>
-
-            {/* Social links */}
-            <div className="flex flex-wrap gap-2">
-              {[
-                { icon: <GithubIcon size={14} />,   label: 'github',   href: 'https://github.com/akashmurugaan' },
-                { icon: <LinkedinIcon size={14} />, label: 'linkedin', href: 'https://www.linkedin.com/in/akashmurugan03/' },
-                { icon: <Mail size={14} />,         label: 'email',    href: 'mailto:www.akashmurugan@gmail.com' },
-              ].map((link, i) => (
-                <a key={i} href={link.href} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 font-mono text-xs text-gray-500 hover:text-blue-600 px-2.5 py-1.5 rounded border border-transparent hover:border-blue-200 hover:bg-blue-50 transition-all">
-                  {link.icon}
-                  {link.label}
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {/* ── RIGHT: Terminal ─────────────────────────────────── */}
-          <div style={{
-            opacity: loaded ? 1 : 0,
-            transform: loaded ? 'none' : 'translateY(24px)',
-            transition: 'all 0.65s ease 0.25s',
-          }}>
-            <TerminalWindow title="~/akash — bash">
-              <div className="space-y-0.5 min-h-[240px] sm:min-h-[270px]">
-                {termLines.map((l, i) => (
-                  <TermLine key={i} {...l} visible={visible.includes(i)} />
-                ))}
-                {visible.length >= termLines.length && (
-                  <div className="flex items-center gap-1.5 font-mono text-xs sm:text-sm mt-1">
-                    <span className="t-grn">❯</span>
-                    <span className="cursor" />
+                <motion.div
+                  key={s.label}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+                  transition={{ duration: 0.6, ease: EASE, delay: 0.95 + i * 0.1 }}
+                  style={{ paddingRight: '28px', borderRight: i < stats.length - 1 ? '1px solid #e5e7eb' : 'none' }}
+                >
+                  <div style={{ fontSize: 'clamp(28px, 3vw, 40px)', fontWeight: 800, letterSpacing: '-0.04em', color: '#0f172a', lineHeight: 1 }}>
+                    {s.value}
                   </div>
-                )}
-              </div>
-            </TerminalWindow>
-
-            {/* Tech stack chips — appear after terminal finishes */}
-            <div className="mt-3 px-1">
-              <div className="font-mono text-xs text-gray-400 mb-2 c-cmt">// stack</div>
-              <div className="flex flex-wrap gap-1.5">
-                {techStack.map((t, i) => (
-                  <span key={i}
-                    className="font-mono text-xs px-2.5 py-1 rounded border"
-                    style={{
-                      color:        t.color,
-                      background:   t.color + '18',
-                      borderColor:  t.color + '44',
-                      opacity:      stackVisible ? 1 : 0,
-                      transform:    stackVisible ? 'none' : 'translateY(8px)',
-                      transition:   `all 0.35s ease ${i * 0.07}s`,
-                    }}>
-                    {t.label}
-                  </span>
-                ))}
-              </div>
+                  <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '6px' }}>{s.label}</div>
+                </motion.div>
+              ))}
             </div>
+          </div>
 
-            {/* Prompt hint */}
-            <div className="mt-4 px-1 font-mono text-xs text-gray-400 flex items-center gap-1.5"
-              style={{ opacity: stackVisible ? 1 : 0, transition: 'opacity 0.5s ease 0.5s' }}>
-              <span className="t-grn">❯</span>
-              <span className="t-dim">scroll to explore</span>
-              <span className="t-grn animate-bounce ml-0.5">↓</span>
-            </div>
+          {/* ── RIGHT: arch portrait ── */}
+          <div className="hero2-visual">
+            {/* Rings behind the arch */}
+            <motion.div aria-hidden="true" style={{
+              position: 'absolute', left: '50%', top: '46%', width: 0, height: 0, x: ringsX, y: ringsY, pointerEvents: 'none',
+            }}>
+              {[1, 1.35, 1.72, 2.1].map((m, i) => (
+                <motion.span
+                  key={m}
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={ready ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
+                  transition={{ duration: 1.4, ease: EASE, delay: 0.3 + i * 0.1 }}
+                  style={{
+                    position: 'absolute', borderRadius: '50%',
+                    width: `calc(var(--arch) * ${m})`, height: `calc(var(--arch) * ${m})`,
+                    left: `calc(var(--arch) * ${-m / 2})`, top: `calc(var(--arch) * ${-m / 2})`,
+                    border: `1px solid rgba(15,23,42,${0.14 - i * 0.025})`,
+                  }}
+                />
+              ))}
+              <span className="hero2-sonar" />
+            </motion.div>
+
+            {/* Arch card */}
+            <motion.div style={{
+              position: 'relative', zIndex: 2, rotateX: tiltX, rotateY: tiltY, scale: photoScale, rotate: photoRotate,
+              transformPerspective: 900,
+            }}>
+              {/* Dark arch backdrop — opens upward */}
+              <motion.div
+                initial={{ clipPath: 'inset(100% 0% 0% 0% round 999px 999px 32px 32px)' }}
+                animate={{ clipPath: ready
+                  ? 'inset(0% 0% 0% 0% round 999px 999px 32px 32px)'
+                  : 'inset(100% 0% 0% 0% round 999px 999px 32px 32px)' }}
+                transition={{ duration: 1.2, ease: EASE, delay: 0.25 }}
+                className="hero2-arch"
+              >
+                <div aria-hidden="true" className="hero2-arch-glow" />
+                <svg aria-hidden="true" viewBox="0 0 200 200" fill="none" className="hero2-arch-rings">
+                  {[34, 56, 76, 96].map((r, i) => (
+                    <circle key={r} cx="100" cy="100" r={r} stroke="white" strokeWidth={0.9 - i * 0.15} />
+                  ))}
+                </svg>
+              </motion.div>
+
+              {/* Cut-out portrait: inside the arch at the bottom, breaking out over its top */}
+              <div className="hero2-person-clip">
+                <motion.img
+                  src={PHOTO}
+                  alt="Akash M"
+                  className="hero2-person"
+                  style={{ x: '-50%' }}
+                  initial={{ y: '18%', opacity: 0 }}
+                  animate={ready ? { y: '0%', opacity: 1 } : { y: '18%', opacity: 0 }}
+                  transition={{ duration: 1.2, ease: EASE, delay: 0.75 }}
+                />
+              </div>
+
+              {/* Skill logos orbiting the head on a tilted 3D ring */}
+              <HeadOrbit ready={ready} />
+
+              {/* name plate */}
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+                transition={{ duration: 0.7, ease: EASE, delay: 1.1 }}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 3 }}
+              >
+                <div style={{
+                  position: 'absolute', left: '16px', right: '16px', bottom: '16px', borderRadius: '20px',
+                  background: 'rgba(20,20,20,0.72)', backdropFilter: 'blur(10px)', padding: '14px 16px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#ffffff',
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.02em' }}>Akash M</div>
+                    <div style={{ fontSize: '12px', color: '#a3a3a3' }}>Software Developer</div>
+                  </div>
+                  <span style={{
+                    width: 36, height: 36, borderRadius: '50%', background: '#ffffff', color: '#141414',
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px',
+                  }}>↗</span>
+                </div>
+              </motion.div>
+            </motion.div>
           </div>
         </div>
 
-        {/* Bottom scroll indicator */}
-        <div className="mt-14 flex justify-center">
-          <ArrowDown size={15} className="text-gray-300 animate-bounce" />
-        </div>
-      </div>
-    </section>
+        {/* ── Marquee band ── */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: ready ? 1 : 0 }}
+          transition={{ duration: 0.8, delay: 1.2 }}
+          style={{ marginTop: 'auto', borderTop: '1px solid #f0f0f0', padding: '22px 0', overflow: 'hidden' }}
+        >
+          <motion.div style={{ x: marqueeX }}>
+            <div className="hero2-marquee" style={{ display: 'flex', width: 'max-content' }}>
+              {[...marquee, ...marquee, ...marquee, ...marquee].map((t, i) => (
+                <span key={i} style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '32px', paddingRight: '32px',
+                  fontSize: 'clamp(22px, 2.6vw, 36px)', fontWeight: 800, letterSpacing: '-0.03em', whiteSpace: 'nowrap',
+                  color: i % 2 ? '#0f172a' : 'transparent', WebkitTextStroke: i % 2 ? '0' : '1.2px #0f172a',
+                }}>
+                  {t}
+                  <span style={{ color: '#d1d5db', WebkitTextStroke: '0', fontSize: '0.6em' }}>✦</span>
+                </span>
+              ))}
+            </div>
+          </motion.div>
+        </motion.div>
+      </section>
+    </MotionConfig>
   );
 }
