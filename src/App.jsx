@@ -8,12 +8,14 @@ import Services from './components/Services';
 import Projects from './components/Projects';
 import ProductIdea from './components/ProductIdea';
 import Contact from './components/Contact';
+import FAQ from './components/FAQ';
 import Footer from './components/Footer';
 import FloatingChat from './components/FloatingChat';
 import LoadingScreen from './components/LoadingScreen';
 import AboutPage from './pages/AboutPage';
 import PageTransition from './components/PageTransition';
 import { labelFor } from './lib/pageLabels';
+import { useSeo } from './lib/useSeo';
 
 function Home({ ready }) {
   const { hash } = useLocation();
@@ -25,7 +27,7 @@ function Home({ ready }) {
     return () => clearTimeout(t);
   }, [hash]);
 
-  useEffect(() => { document.title = 'Akash M — Software Developer'; }, []);
+  useSeo('/');
 
   return (
     <main>
@@ -39,14 +41,20 @@ function Home({ ready }) {
       </div>
       <Projects />
       <ProductIdea />
+      <FAQ />
       <Contact />
     </main>
   );
 }
 
 export default function App() {
-  const [loading, setLoading] = useState(true);
-  const [fading, setFading]   = useState(false);
+  // Loader only on the first visit of a browser session, and kept short (it delays the
+  // page's main content, which hurts Google's Largest Contentful Paint score)
+  const [firstVisit] = useState(() => {
+    try { return !sessionStorage.getItem('am-loaded'); } catch { return true; }
+  });
+  const [loading, setLoading] = useState(firstVisit);
+  const [fading, setFading]   = useState(!firstVisit);
   const location = useLocation();
 
   /*
@@ -59,10 +67,12 @@ export default function App() {
   latest.current = location;
 
   useEffect(() => {
-    const fade = setTimeout(() => setFading(true),  2000);
-    const hide = setTimeout(() => setLoading(false), 2550);
+    if (!firstVisit) return;
+    try { sessionStorage.setItem('am-loaded', '1'); } catch { /* private mode: ignore */ }
+    const fade = setTimeout(() => setFading(true),  700);
+    const hide = setTimeout(() => setLoading(false), 1200);
     return () => { clearTimeout(fade); clearTimeout(hide); };
-  }, []);
+  }, [firstVisit]);
 
   useEffect(() => {
     if (location.pathname !== shown.pathname) {

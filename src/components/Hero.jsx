@@ -207,7 +207,17 @@ export default function Hero({ ready = true }) {
         <div className="hero2-grid">
           {/* ── LEFT ── */}
           <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column' }}>
-            <h1 className="hero2-title" aria-label="I build digital products people love">
+            {/* The page's real <h1> — name, role and location, for search engines and screen readers */}
+            <motion.h1
+              initial={{ opacity: 0, y: 12 }}
+              animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              transition={{ duration: 0.6, ease: EASE, delay: 0.1 }}
+              className="hero2-h1"
+            >
+              Akash M <span aria-hidden="true">—</span> Full Stack &amp; React Developer in Nagercoil, Tamil Nadu
+            </motion.h1>
+
+            <p className="hero2-title">
               <Line ready={ready} delay={0.2} y={l1}>I build</Line>
               <Line ready={ready} delay={0.32} y={l2}>
                 <span style={{ color: 'transparent', WebkitTextStroke: '2px #0f172a' }}>digital</span> products
@@ -215,7 +225,7 @@ export default function Hero({ ready = true }) {
               <Line ready={ready} delay={0.44} y={l3}>
                 people love<span style={{ color: '#9ca3af' }}>.</span>
               </Line>
-            </h1>
+            </p>
 
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -225,7 +235,7 @@ export default function Hero({ ready = true }) {
               <p style={{ fontSize: '16px', lineHeight: 1.7, color: '#6b7280', margin: '26px 0 30px', maxWidth: '480px' }}>
                 Hi, I&apos;m <span style={{ color: '#0f172a', fontWeight: 700 }}>Akash M</span> — a{' '}
                 <RoleSwap ready={ready} /><br />
-                crafting fast React interfaces and FastAPI backends from Nagercoil, India.
+                crafting fast React interfaces and FastAPI backends from Nagercoil, Tamil Nadu — for clients in Chennai, across India and remotely.
               </p>
 
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -330,11 +340,14 @@ export default function Hero({ ready = true }) {
               <div className="hero2-person-clip">
                 <motion.img
                   src={PHOTO}
-                  alt="Akash M"
+                  alt="Akash M, full stack and React developer in Nagercoil, Tamil Nadu"
                   className="hero2-person"
                   style={{ x: '-50%' }}
-                  initial={{ y: '18%', opacity: 0 }}
-                  animate={ready ? { y: '0%', opacity: 1 } : { y: '18%', opacity: 0 }}
+                  // no opacity fade: the photo is the page's largest element, and Google only times it once visible
+                  fetchpriority="high"
+                  decoding="async"
+                  initial={{ y: '18%' }}
+                  animate={ready ? { y: '0%' } : { y: '18%' }}
                   transition={{ duration: 1.2, ease: EASE, delay: 0.75 }}
                 />
               </div>

@@ -86,10 +86,10 @@ const total = groups.reduce((n, g) => n + g.skills.length, 0);
 
 /* HD backdrop per category (Unsplash photos, stored in /public/skills) */
 const backdrops = {
-  frontend: '/skills/frontend.jpg',
-  backend:  '/skills/backend.jpg',
-  tools:    '/skills/tools.jpg',
-  soft:     '/skills/soft.jpg',
+  frontend: '/skills/frontend.webp',
+  backend:  '/skills/backend.webp',
+  tools:    '/skills/tools.webp',
+  soft:     '/skills/soft.webp',
 };
 
 /* Glow colour of the letter outline for each category */
@@ -213,7 +213,7 @@ function drawCover(ctx, img, x, y, w, h) {
 function Photo({ src, drift }) {
   return (
     <motion.div style={{ y: drift, position: 'absolute', left: 0, right: 0, top: '-9%', height: '118%' }}>
-      <img src={src} alt="" className="skills-kenburns" />
+      <img src={src} alt="" className="skills-kenburns" loading="lazy" decoding="async" />
     </motion.div>
   );
 }
@@ -229,8 +229,17 @@ function Backdrop({ active, label, drift }) {
   const [reveal, setReveal] = useState(null);
   const canvasRef = useRef(null);
 
-  // warm the photo cache
-  useEffect(() => { Object.keys(backdrops).forEach(getPhoto); }, []);
+  // Warm the photo cache only when the Skills section is getting close, so these large
+  // photos never compete with the hero image on first load
+  useEffect(() => {
+    const el = document.getElementById('skills');
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { Object.keys(backdrops).forEach(getPhoto); io.disconnect(); }
+    }, { rootMargin: '150% 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     if (active === (reveal?.key ?? base)) return;
