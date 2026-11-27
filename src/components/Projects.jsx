@@ -294,7 +294,7 @@ export default function Projects() {
         </div>
 
         {/* ── Stacking cards ── */}
-        <div ref={stackRef}>
+        <div ref={stackRef} style={{ position: 'relative' }}>
           {projects.map((p, i) => (
             <ProjectCard key={p.file} project={p} i={i} total={projects.length} progress={scrollYProgress} />
           ))}
