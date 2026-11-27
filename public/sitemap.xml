@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://portfolio-akashmurugaans-projects.vercel.app/</loc>
-    <lastmod>2026-05-06</lastmod>
+    <loc>https://akashmurugan-dev.vercel.app/</loc>
+    <lastmod>2026-11-27</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://akashmurugan-dev.vercel.app/akash-cutout.webp</image:loc>
+      <image:title>Akash M — Full Stack and React Developer in Nagercoil, Tamil Nadu</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://portfolio-akashmurugaans-projects.vercel.app/about</loc>
-    <lastmod>2026-11-26</lastmod>
+    <loc>https://akashmurugan-dev.vercel.app/about</loc>
+    <lastmod>2026-11-27</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

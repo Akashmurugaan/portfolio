@@ -72,7 +72,7 @@ export default function FloatingChat() {
               overflow:     'hidden',
               flexShrink:   0,
             }}>
-              <img src="/akash.jpg" alt="Akash M" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src="/akash.jpg" alt="Akash M" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', fontFamily: FONT, letterSpacing: '-0.01em' }}>

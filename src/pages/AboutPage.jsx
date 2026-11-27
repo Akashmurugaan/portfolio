@@ -4,6 +4,7 @@ import { useInView } from 'react-intersection-observer';
 import { GraduationCap, BookOpen, Award, MapPin, Languages, Clock, Briefcase } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useSectionNav } from '../lib/useSectionNav';
+import { useSeo } from '../lib/useSeo';
 
 // Same placeholder as the hero — swap for your real photo later
 const PHOTO = '/hero-placeholder.svg';
@@ -208,6 +209,7 @@ function QualificationCard({ q, i }) {
 }
 
 export default function AboutPage({ ready = true }) {
+  useSeo('/about');
   const go = useSectionNav();
   const { hash } = useLocation();
   const timelineRef = useRef(null);
@@ -221,7 +223,6 @@ export default function AboutPage({ ready = true }) {
   }, [hash]);
 
   useEffect(() => {
-    document.title = 'About — Akash M';
     const t = setTimeout(() => setMounted(true), 60);
     return () => clearTimeout(t);
   }, []);
@@ -251,10 +252,13 @@ export default function AboutPage({ ready = true }) {
             <div style={{ position: 'relative', zIndex: 1 }}>
               <motion.div initial={{ opacity: 0, y: 10 }} animate={show ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.6, ease: EASE }}
                 style={{ marginBottom: '24px' }}>
-                <Badge>About me</Badge>
+                {/* The page's real <h1>: name, role and location */}
+                <h1 className="hero2-h1" style={{ margin: 0 }}>
+                  About Akash M <span aria-hidden="true">—</span> Full Stack Developer from Nagercoil, Tamil Nadu
+                </h1>
               </motion.div>
 
-              <h1 className="about-title" aria-label="The person behind the code.">
+              <p className="about-title">
                 {['The person', 'behind the', 'code.'].map((line, i) => (
                   <span key={line} style={{ display: 'block', overflow: 'hidden', paddingBottom: '0.06em' }}>
                     <motion.span
@@ -270,10 +274,11 @@ export default function AboutPage({ ready = true }) {
                     </motion.span>
                   </span>
                 ))}
-              </h1>
+              </p>
 
+              {/* visible from the first frame (largest element on the page → counts for Google's LCP); only slides */}
               <motion.p
-                initial={{ opacity: 0, y: 16 }} animate={show ? { opacity: 1, y: 0 } : {}}
+                initial={{ y: 16 }} animate={show ? { y: 0 } : {}}
                 transition={{ duration: 0.7, ease: EASE, delay: 0.55 }}
                 style={{ fontSize: '17px', lineHeight: 1.75, color: '#6b7280', margin: '28px 0 0', maxWidth: '520px' }}
               >
@@ -290,7 +295,7 @@ export default function AboutPage({ ready = true }) {
                 transition={{ duration: 1.2, ease: EASE, delay: 0.2 }}
                 className="about-arch"
               >
-                <img src={PHOTO} alt="Akash M" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                <img src={PHOTO} alt="Akash M, full stack developer from Nagercoil, Tamil Nadu" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               </motion.div>
               <motion.div
                 initial={{ scale: 0, rotate: -20 }} animate={show ? { scale: 1, rotate: -8 } : {}}
