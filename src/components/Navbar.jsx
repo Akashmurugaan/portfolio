@@ -12,12 +12,6 @@ const EMAIL = 'www.akashmurugan@gmail.com';
 const links = [
   { id: 'home',       label: 'Home' },
   { id: 'about',      label: 'About' },
-  { id: 'skills',     label: 'Skills' },
-  { id: 'services',   label: 'Services' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'projects',   label: 'Work' },
-  { id: 'product',    label: 'Idea' },
-  { id: 'qualifications', label: 'Qualifications' },
   { id: 'contact',    label: 'Contact' },
 ];
 
@@ -61,16 +55,9 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  /* Active item: "About" on the about page, otherwise the section in view */
+  /* Active item follows the page: "About" on /about, "Home" everywhere else */
   useEffect(() => {
-    if (pathname === '/about') { setActive('about'); return; }
-    setActive('home');
-    const observer = new IntersectionObserver(
-      entries => entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); }),
-      { rootMargin: '-40% 0px -55% 0px' }
-    );
-    links.forEach(l => { const el = document.getElementById(l.id); if (el) observer.observe(el); });
-    return () => observer.disconnect();
+    setActive(pathname === '/about' ? 'about' : 'home');
   }, [pathname]);
 
   /* Mobile menu: lock page scroll, close on Escape */
@@ -142,8 +129,9 @@ export default function Navbar() {
           </button>
 
           {/* Desktop links */}
+          {/* Links sit on the right, next to "Let's talk" */}
           <ul className="nav-links" onMouseLeave={() => setHovered(null)} style={{
-            listStyle: 'none', margin: 0, padding: '4px', display: 'flex', gap: '2px', borderRadius: '999px',
+            listStyle: 'none', margin: '0 4px 0 auto', padding: '4px', display: 'flex', gap: '2px', borderRadius: '999px',
             background: showBar ? 'transparent' : (dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)'),
             transition: 'background 0.35s',
           }}>

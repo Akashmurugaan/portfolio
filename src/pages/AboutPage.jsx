@@ -5,9 +5,8 @@ import { GraduationCap, BookOpen, Award, MapPin, Languages, Clock, Briefcase } f
 import { useLocation } from 'react-router-dom';
 import { useSectionNav } from '../lib/useSectionNav';
 import { useSeo } from '../lib/useSeo';
+import ArchPortrait from '../components/ArchPortrait';
 
-// Same placeholder as the hero — swap for your real photo later
-const PHOTO = '/hero-placeholder.svg';
 
 const FONT = '"Plus Jakarta Sans", sans-serif';
 const EASE = [0.22, 1, 0.36, 1];
@@ -288,20 +287,14 @@ export default function AboutPage({ ready = true }) {
               </motion.p>
             </div>
 
-            <motion.div style={{ y: photoY, rotate: photoR, position: 'relative', justifySelf: 'center' }}>
-              <motion.div
-                initial={{ clipPath: 'inset(100% 0% 0% 0% round 999px 999px 28px 28px)' }}
-                animate={{ clipPath: show ? 'inset(0% 0% 0% 0% round 999px 999px 28px 28px)' : 'inset(100% 0% 0% 0% round 999px 999px 28px 28px)' }}
-                transition={{ duration: 1.2, ease: EASE, delay: 0.2 }}
-                className="about-arch"
-              >
-                <img src={PHOTO} alt="Akash M, full stack developer from Nagercoil, Tamil Nadu" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              </motion.div>
+            <motion.div className="about-portrait" style={{ y: photoY, rotate: photoR }}>
+              {/* Same arch + cut-out portrait + skill-logo halo as the home hero */}
+              <ArchPortrait ready={show} priority alt="Akash M, full stack developer from Nagercoil, Tamil Nadu" />
               <motion.div
                 initial={{ scale: 0, rotate: -20 }} animate={show ? { scale: 1, rotate: -8 } : {}}
                 transition={{ type: 'spring', stiffness: 200, damping: 14, delay: 1 }}
                 style={{
-                  position: 'absolute', left: '-28px', bottom: '36px', background: '#0f172a', color: '#ffffff',
+                  position: 'absolute', left: '-28px', bottom: '36px', zIndex: 5, background: '#0f172a', color: '#ffffff',
                   borderRadius: '16px', padding: '12px 16px', boxShadow: '0 20px 40px rgba(15,23,42,0.3)',
                 }}
               >

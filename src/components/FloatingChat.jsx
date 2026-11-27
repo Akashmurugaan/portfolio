@@ -1,22 +1,105 @@
-import { useState } from 'react';
-import { X, Send, Loader, MessageCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { X, Loader } from 'lucide-react';
 import emailjs from '@emailjs/browser';
 
 const EMAILJS_SERVICE_ID  = 'service_m7tjq1q';
 const EMAILJS_TEMPLATE_ID = 'template_0p7szkl';
 const EMAILJS_PUBLIC_KEY  = 'GQN9etJmn94TGrCBZ';
 
-const FONT = '"Plus Jakarta Sans", sans-serif';
+const FONT   = '"Plus Jakarta Sans", sans-serif';
+const EASE   = [0.22, 1, 0.36, 1];
+const AVATAR = '/akash-avatar.webp';
+
+const TOPICS = [
+  { id: 'project', emoji: '💼', label: 'Hire me for a project' },
+  { id: 'job',     emoji: '🧑‍💻', label: 'Job opportunity' },
+  { id: 'hi',      emoji: '👋', label: 'Just saying hi' },
+];
+
+/* Round avatar on a warm glow (same portrait as the hero) */
+function Avatar({ size, online = false, ring = false }) {
+  return (
+    <span className={ring ? 'chat-avatar chat-avatar-ring' : 'chat-avatar'} style={{ width: size, height: size }}>
+      <img src={AVATAR} alt="" width={size} height={size} decoding="async" />
+      {online && <span className="chat-online" />}
+    </span>
+  );
+}
+
+function Bubble({ from = 'me', children, delay = 0 }) {
+  const mine = from === 'me';   // "me" = Akash
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.35, ease: EASE, delay }}
+      style={{ display: 'flex', justifyContent: mine ? 'flex-start' : 'flex-end', gap: '8px', alignItems: 'flex-end' }}
+    >
+      {mine && <Avatar size={26} />}
+      <div className={mine ? 'chat-bubble chat-bubble-me' : 'chat-bubble chat-bubble-them'}>{children}</div>
+    </motion.div>
+  );
+}
+
+function Typing() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+      style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}
+    >
+      <Avatar size={26} />
+      <div className="chat-bubble chat-bubble-me chat-typing" aria-label="Akash is typing">
+        <span /><span /><span />
+      </div>
+    </motion.div>
+  );
+}
 
 export default function FloatingChat() {
-  const [open, setOpen]     = useState(false);
-  const [form, setForm]     = useState({ name: '', message: '' });
-  const [status, setStatus] = useState('idle'); // idle | sending | success | error
+  const [open, setOpen]       = useState(false);
+  const [greet, setGreet]     = useState(false);   // little "Hi!" bubble beside the launcher
+  const [typing, setTyping]   = useState(true);
+  const [topic, setTopic]     = useState(null);
+  const [form, setForm]       = useState({ name: '', email: '', message: '' });
+  const [status, setStatus]   = useState('idle');  // idle | sending | success | error
+  const scrollRef = useRef(null);
 
-  const toggle = () => {
-    setOpen(p => !p);
-    if (open) { setStatus('idle'); setForm({ name: '', message: '' }); }
+  // Greeting bubble once per browser session, a few seconds after arriving
+  useEffect(() => {
+    let seen = false;
+    try { seen = !!sessionStorage.getItem('am-chat-greeted'); } catch { /* ignore */ }
+    if (seen) return;
+    const t = setTimeout(() => setGreet(true), 4500);
+    return () => clearTimeout(t);
+  }, []);
+  const dismissGreet = () => {
+    setGreet(false);
+    try { sessionStorage.setItem('am-chat-greeted', '1'); } catch { /* ignore */ }
   };
+
+  // Opening: show "typing…" briefly, then the first message
+  useEffect(() => {
+    if (!open) return;
+    dismissGreet();
+    setTyping(true);
+    const t = setTimeout(() => setTyping(false), 900);
+    return () => clearTimeout(t);
+  }, [open]);
+
+  // Keep the newest message in view
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [typing, topic, status]);
+
+  const reset = () => { setTopic(null); setStatus('idle'); setForm({ name: '', email: '', message: '' }); };
+  const toggle = () => {
+    if (open && status === 'success') reset();
+    setOpen(o => !o);
+  };
+
+  const chosen = TOPICS.find(t => t.id === topic);
 
   const send = async e => {
     e.preventDefault();
@@ -27,8 +110,8 @@ export default function FloatingChat() {
         EMAILJS_TEMPLATE_ID,
         {
           from_name:  form.name,
-          from_email: 'portfolio-chat@noreply.com',
-          message:    `[Quick Message via Portfolio Chat]\n\n${form.message}`,
+          from_email: form.email,
+          message:    `[Portfolio chat · ${chosen?.label || 'Message'}]\n\n${form.message}`,
           to_email:   'www.akashmurugan@gmail.com',
         },
         EMAILJS_PUBLIC_KEY
@@ -39,240 +122,168 @@ export default function FloatingChat() {
     }
   };
 
-  const reset = () => { setStatus('idle'); setForm({ name: '', message: '' }); };
+  const set = key => e => setForm(p => ({ ...p, [key]: e.target.value }));
 
   return (
-    <>
-      {/* ── Popup card ── */}
-      {open && (
-        <div style={{
-          position:     'fixed',
-          bottom:       '88px',
-          right:        '24px',
-          width:        '320px',
-          background:   '#ffffff',
-          borderRadius: '20px',
-          border:       '1px solid #e5e7eb',
-          boxShadow:    '0 28px 80px rgba(0,0,0,0.16), 0 4px 20px rgba(0,0,0,0.07)',
-          zIndex:       9999,
-          overflow:     'hidden',
-          animation:    'chatSlideUp 0.28s cubic-bezier(0.34,1.56,0.64,1)',
-        }}>
-
-          {/* Header */}
-          <div style={{
-            background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)',
-            padding:    '16px 18px',
-            display:    'flex', alignItems: 'center', gap: '12px',
-          }}>
-            <div style={{
-              width: '42px', height: '42px', borderRadius: '50%',
-              background:   'rgba(255,255,255,0.1)',
-              border:       '1.5px solid rgba(255,255,255,0.15)',
-              overflow:     'hidden',
-              flexShrink:   0,
-            }}>
-              <img src="/akash.jpg" alt="Akash M" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', fontFamily: FONT, letterSpacing: '-0.01em' }}>
-                Akash M
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
-                <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#22c55e', flexShrink: 0 }} />
-                <span style={{ fontSize: '11px', color: '#94a3b8', fontFamily: FONT }}>Replies within a day</span>
-              </div>
-            </div>
-            <button
-              onClick={toggle}
-              style={{
-                background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '8px', color: '#94a3b8', cursor: 'pointer',
-                padding: '5px', display: 'flex', transition: 'background 0.2s',
-              }}
-              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
-            >
-              <X size={14} />
+    <MotionConfig reducedMotion="user">
+      {/* ── Greeting bubble ── */}
+      <AnimatePresence>
+        {greet && !open && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+            className="chat-greet"
+          >
+            <button className="chat-greet-body" onClick={() => setOpen(true)}>
+              <strong>Hi! I&apos;m Akash 👋</strong>
+              <span>Got a project or role in mind? Let&apos;s chat.</span>
             </button>
-          </div>
+            <button className="chat-greet-close" onClick={dismissGreet} aria-label="Dismiss">
+              <X size={12} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-          {/* Intro bubble */}
-          <div style={{ padding: '14px 18px 0' }}>
-            <div style={{
-              background: '#f1f5f9', borderRadius: '0 12px 12px 12px',
-              padding: '10px 13px', display: 'inline-block', maxWidth: '100%',
-            }}>
-              <p style={{ fontSize: '12.5px', color: '#374151', fontFamily: FONT, lineHeight: 1.6, margin: 0 }}>
-                Hi there! 👋 Drop me a message and I'll get back to you.
-              </p>
-            </div>
-          </div>
-
-          {/* Form / success */}
-          <div style={{ padding: '14px 18px 18px' }}>
-            {status === 'success' ? (
-              <div style={{ textAlign: 'center', padding: '16px 0' }}>
-                <div style={{
-                  width: '56px', height: '56px', borderRadius: '50%',
-                  background: '#f0fdf4', border: '2px solid #bbf7d0',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  margin: '0 auto 14px',
-                }}>
-                  <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
-                    <circle cx="13" cy="13" r="13" fill="#22c55e" />
-                    <path d="M7.5 13.5l4 4 7-8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+      {/* ── Chat panel ── */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="dialog"
+            aria-label="Chat with Akash M"
+            initial={{ opacity: 0, y: 24, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.95, transition: { duration: 0.2 } }}
+            transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+            className="chat-panel"
+            style={{ fontFamily: FONT }}
+          >
+            {/* Header */}
+            <div className="chat-head">
+              <svg aria-hidden="true" viewBox="0 0 200 200" fill="none" className="chat-head-rings">
+                {[34, 56, 76, 96].map((r, i) => (
+                  <circle key={r} cx="100" cy="100" r={r} stroke="white" strokeWidth={0.9 - i * 0.15} />
+                ))}
+              </svg>
+              <Avatar size={48} online />
+              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                <div style={{ fontSize: '16px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.02em' }}>Akash M</div>
+                <div style={{ fontSize: '12px', color: '#a3a3a3' }}>Full Stack Developer · Nagercoil</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '11px', color: '#4ade80', fontWeight: 600 }}>
+                  <span className="contact-pulse" /> Online · replies within a day
                 </div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', fontFamily: FONT, marginBottom: '5px' }}>Message Sent!</div>
-                <div style={{ fontSize: '12px', color: '#6b7280', fontFamily: FONT, lineHeight: 1.6 }}>
-                  I'll get back to you soon.
-                </div>
-                <button
-                  onClick={reset}
-                  style={{ marginTop: '14px', fontSize: '12px', color: '#0ea5e9', fontFamily: FONT, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  Send another →
-                </button>
               </div>
-            ) : (
-              <form onSubmit={send} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button onClick={toggle} aria-label="Close chat" className="chat-close"><X size={15} /></button>
+            </div>
 
-                {/* Name */}
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#374151', fontFamily: FONT, display: 'block', marginBottom: '5px', letterSpacing: '0.02em' }}>
-                    Your Name
-                  </label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="John Doe"
-                    value={form.name}
-                    onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                    onFocus={e  => e.target.style.borderColor = '#0ea5e9'}
-                    onBlur={e   => e.target.style.borderColor = '#e5e7eb'}
-                    style={{
-                      width: '100%', padding: '9px 12px',
-                      border: '1.5px solid #e5e7eb', borderRadius: '10px',
-                      fontSize: '13px', fontFamily: FONT, color: '#111827',
-                      outline: 'none', background: '#f9fafb',
-                      boxSizing: 'border-box', transition: 'border-color 0.2s',
-                    }}
-                  />
-                </div>
+            {/* Conversation */}
+            <div ref={scrollRef} className="chat-body">
+              <AnimatePresence mode="wait">
+                {typing ? (
+                  <Typing key="typing" />
+                ) : (
+                  <motion.div key="convo" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <Bubble>Hi there! 👋 I&apos;m Akash — a full stack &amp; React developer. What brings you here?</Bubble>
 
-                {/* Message */}
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#374151', fontFamily: FONT, display: 'block', marginBottom: '5px', letterSpacing: '0.02em' }}>
-                    Message
-                  </label>
-                  <textarea
-                    required
-                    rows={3}
-                    placeholder="Hi Akash, I'd like to discuss a project…"
-                    value={form.message}
-                    onChange={e => setForm(p => ({ ...p, message: e.target.value }))}
-                    onFocus={e  => e.target.style.borderColor = '#0ea5e9'}
-                    onBlur={e   => e.target.style.borderColor = '#e5e7eb'}
-                    style={{
-                      width: '100%', padding: '9px 12px',
-                      border: '1.5px solid #e5e7eb', borderRadius: '10px',
-                      fontSize: '13px', fontFamily: FONT, color: '#111827',
-                      outline: 'none', background: '#f9fafb',
-                      boxSizing: 'border-box', resize: 'none',
-                      transition: 'border-color 0.2s',
-                    }}
-                  />
-                </div>
+                    {!topic && (
+                      <motion.div
+                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end' }}
+                      >
+                        {TOPICS.map((t, i) => (
+                          <motion.button
+                            key={t.id}
+                            initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.3 + i * 0.07 }}
+                            onClick={() => setTopic(t.id)}
+                            className="chat-chip"
+                          >
+                            <span aria-hidden="true">{t.emoji}</span> {t.label}
+                          </motion.button>
+                        ))}
+                      </motion.div>
+                    )}
 
-                {/* Error */}
-                {status === 'error' && (
-                  <div style={{ fontSize: '11px', color: '#ef4444', fontFamily: FONT, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '8px 12px' }}>
-                    Failed to send. Please try again.
-                  </div>
+                    {topic && (
+                      <>
+                        <Bubble from="them">{chosen.emoji} {chosen.label}</Bubble>
+                        {status !== 'success' && (
+                          <Bubble delay={0.25}>
+                            {topic === 'hi'
+                              ? 'Love that! Leave your name and email — I’ll write back.'
+                              : 'Great! Leave your name, email and a few details — it goes straight to my inbox.'}
+                          </Bubble>
+                        )}
+                      </>
+                    )}
+
+                    {status === 'success' && (
+                      <>
+                        <Bubble from="them">{form.message.length > 90 ? `${form.message.slice(0, 90)}…` : form.message}</Bubble>
+                        <Bubble delay={0.3}>
+                          Got it, {form.name.split(' ')[0]}! 🙌 I&apos;ll reply to <strong>{form.email}</strong> within a day.
+                        </Bubble>
+                      </>
+                    )}
+                  </motion.div>
                 )}
+              </AnimatePresence>
+            </div>
 
-                {/* Submit */}
-                <button
-                  type="submit"
-                  disabled={status === 'sending'}
-                  style={{
-                    background:     'linear-gradient(135deg, #0ea5e9, #2563eb)',
-                    color:          '#fff', border: 'none', borderRadius: '10px',
-                    padding:        '11px 16px', fontSize: '13px', fontWeight: 700,
-                    fontFamily:     FONT, cursor: status === 'sending' ? 'not-allowed' : 'pointer',
-                    display:        'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-                    opacity:        status === 'sending' ? 0.75 : 1,
-                    transition:     'opacity 0.2s, transform 0.15s',
-                    letterSpacing:  '-0.01em',
-                  }}
-                  onMouseEnter={e => { if (status !== 'sending') e.currentTarget.style.transform = 'translateY(-1px)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.transform = 'none'; }}
-                >
-                  {status === 'sending'
-                    ? <><Loader size={13} className="animate-spin" /> Sending…</>
-                    : <><Send size={13} /> Send Message</>
-                  }
-                </button>
-
-                <p style={{ fontSize: '10px', color: '#9ca3af', fontFamily: FONT, textAlign: 'center', margin: 0 }}>
-                  No login needed · Goes directly to my email
-                </p>
-              </form>
+            {/* Composer */}
+            {!typing && topic && status !== 'success' && (
+              <motion.form
+                onSubmit={send}
+                initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: EASE, delay: 0.35 }}
+                className="chat-form"
+              >
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input required className="chat-input" placeholder="Your name" value={form.name} onChange={set('name')} autoComplete="name" />
+                  <input required type="email" className="chat-input" placeholder="Email" value={form.email} onChange={set('email')} autoComplete="email" />
+                </div>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
+                  <textarea
+                    required rows={2} className="chat-input" style={{ resize: 'none' }}
+                    placeholder={topic === 'job' ? 'Role, company and a link…' : topic === 'hi' ? 'Say hello…' : 'Tell me about your project…'}
+                    value={form.message} onChange={set('message')}
+                  />
+                  <button type="submit" disabled={status === 'sending'} className="chat-send" aria-label="Send message">
+                    {status === 'sending' ? <Loader size={16} className="animate-spin" /> : '↗'}
+                  </button>
+                </div>
+                {status === 'error' && (
+                  <div style={{ fontSize: '12px', color: '#b91c1c' }}>Couldn&apos;t send — please try again.</div>
+                )}
+                <div style={{ fontSize: '10.5px', color: '#9ca3af', textAlign: 'center' }}>No login needed · goes straight to my inbox</div>
+              </motion.form>
             )}
-          </div>
-        </div>
-      )}
 
-      {/* ── Pulse ring ── */}
-      {!open && (
-        <div style={{
-          position:     'fixed',
-          bottom:       '24px',
-          right:        '24px',
-          width:        '56px',
-          height:       '56px',
-          borderRadius: '50%',
-          border:       '2px solid rgba(14,165,233,0.45)',
-          zIndex:       9997,
-          pointerEvents:'none',
-          animation:    'chatPulse 2.2s ease-out infinite',
-        }} />
-      )}
+            {status === 'success' && (
+              <div className="chat-form" style={{ alignItems: 'center' }}>
+                <button onClick={reset} className="chat-chip" style={{ alignSelf: 'center' }}>Send another message</button>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* ── Floating button ── */}
-      <button
-        onClick={toggle}
-        title="Send me a message"
-        style={{
-          position:     'fixed',
-          bottom:       '24px',
-          right:        '24px',
-          width:        '56px',
-          height:       '56px',
-          borderRadius: '50%',
-          background:   open
-            ? 'linear-gradient(135deg, #1e293b, #0f172a)'
-            : 'linear-gradient(135deg, #0ea5e9, #2563eb)',
-          border:       'none',
-          cursor:       'pointer',
-          zIndex:       9998,
-          display:      'flex',
-          alignItems:   'center',
-          justifyContent: 'center',
-          boxShadow:    open
-            ? '0 8px 24px rgba(0,0,0,0.3)'
-            : '0 8px 32px rgba(14,165,233,0.45), 0 2px 8px rgba(0,0,0,0.15)',
-          transition:   'background 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease',
-        }}
-        onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.08)'; }}
-        onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
-      >
-        {open
-          ? <X size={20} color="#ffffff" />
-          : <MessageCircle size={22} color="#ffffff" />
-        }
+      {/* ── Launcher ── */}
+      <button onClick={toggle} className="chat-launcher" aria-label={open ? 'Close chat' : 'Chat with Akash'} aria-expanded={open}>
+        <AnimatePresence mode="wait" initial={false}>
+          {open ? (
+            <motion.span key="x" initial={{ rotate: -90, scale: 0.6, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0.6, opacity: 0 }} transition={{ duration: 0.2 }} style={{ display: 'flex' }}>
+              <X size={22} color="#ffffff" />
+            </motion.span>
+          ) : (
+            <motion.span key="avatar" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.2 }} style={{ display: 'flex' }}>
+              <Avatar size={52} online ring />
+            </motion.span>
+          )}
+        </AnimatePresence>
       </button>
-    </>
+    </MotionConfig>
   );
 }
